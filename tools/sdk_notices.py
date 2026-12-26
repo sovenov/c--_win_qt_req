@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 from package_sdk import ROOT, pinned, write_member
 
-SKILLS = Path(os.environ.get("CPP_QT_WIN_SKILLS", ROOT.parent/"c++_win_skills"))
+SKILLS = Path(os.environ.get("CPP_QT_WIN_SKILLS", next((ROOT.parent/name for name in ("c++_win_skills", "c--_win_qt_skills") if (ROOT.parent/name/"skills").is_dir()), ROOT.parent/"c++_win_skills")))
 sys.path.insert(0,str(SKILLS/"skills/cpp-qt-windows-deployment/scripts"))
 from notices import draft
 

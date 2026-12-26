@@ -16,6 +16,7 @@ QT = {
     "qtbase": "51e91c73abacab81e64efd01bf95794e79c0e605ad80947a024769f0dd620a32",
     "qttools": "2694af886130d63b8a42bcd138f4035fd8108273ebd16781f87300da352f1aa6",
 }
+TOOLS = {"cmake": "3.31.10", "ninja": "1.13.2", "linguist": VERSION}
 DEPS = {
     "cmake-3.31.10-windows-x86_64.zip": "13d1a463d7130df5339baedd63d8ae990aaf385062b2f42f372796143ae94086",
     "ninja-win.zip": "07fc8261b42b20e71d1720b39068c2e14ffcee6396b76fb7a795fb460b78dc65",
@@ -137,7 +138,7 @@ def qt_kit(z, profile, base):
                 write_member(z,"licenses/"+folder+"/"+file.name,file.read_bytes())
 
 
-def build_sdk(base, cache, sdk, profiles, update=False):
+def build_sdk(base, cache, sdk, profiles, update=False, tools=None, linguist=None):
     sdk.mkdir(parents=True,exist_ok=True)
     (sdk/"packages").mkdir(exist_ok=True)
     (sdk/"sources").mkdir(exist_ok=True)
@@ -157,6 +158,8 @@ def build_sdk(base, cache, sdk, profiles, update=False):
         if path.stat().st_size >= 100 * 1024 ** 2:
             raise ValueError("Review oversized file "+path.name)
         index["files"][key]=dict(path=path.relative_to(sdk).as_posix(),sha256=digest(path.read_bytes()),bytes=path.stat().st_size)
+        if key in TOOLS:
+            index["files"][key]["version"]=TOOLS[key]
         print(key, path.stat().st_size, flush=True)
     (sdk/"security").mkdir(exist_ok=True)
     for key,name in (("series","series.json"),("security","qtbase.patch")):
@@ -171,7 +174,24 @@ def build_sdk(base, cache, sdk, profiles, update=False):
         pinned(target,sha)
         remember(key,target)
     index["files"].pop("tools",None)
-    for key in ["cmake","ninja",*profiles]:
+    if tools is None:
+        tools = ["cmake","ninja"] + (["linguist"] if linguist else [])
+    for key in [*tools,*profiles]:
+        if key == "linguist":
+            if not linguist:
+                raise ValueError("Supply --linguist with the reviewed tools/linguist/build.py output")
+            path=sdk/"packages"/f"linguist-{VERSION}.zip"
+            with ZipFile(linguist) as z:
+                required={"lupdate.exe","lrelease.exe","licenses/qttools/LICENSE.GPL3","README.txt"}
+                if z.testzip() or not required.issubset(z.namelist()) or any(
+                        n not in required and not n.startswith("licenses/") for n in z.namelist()):
+                    raise ValueError("Invalid Linguist archive")
+            if path.exists() and not update and path.read_bytes() != linguist.read_bytes():
+                raise ValueError("Review Linguist changes before using --update")
+            if path.resolve()!=linguist.resolve():
+                path.write_bytes(linguist.read_bytes())
+            remember(key,path)
+            continue
         path=sdk/"packages"/(key+".zip")
         if not path.exists() or update:
             with tempfile.TemporaryDirectory(dir=sdk) as tmp:
@@ -188,7 +208,7 @@ def build_sdk(base, cache, sdk, profiles, update=False):
         elif key not in index["files"] or digest(path.read_bytes())!=index["files"][key]["sha256"]:
             raise ValueError(f"Changed archive {key}. Inspect before using --update.")
         remember(key,path)
-        manifest.write_bytes((json.dumps(index,indent=2,sort_keys=True)+"\n").encode())
+    manifest.write_bytes((json.dumps(index,indent=2,sort_keys=True)+"\n").encode())
 
 
 if __name__=="__main__":
@@ -197,6 +217,9 @@ if __name__=="__main__":
     cli.add_argument("--cache",type=Path,default=ROOT/".local/sdk-deps")
     cli.add_argument("--sdk",type=Path,default=ROOT/"sdk")
     cli.add_argument("--profile",choices=PROFILES,action="append")
+    cli.add_argument("--tool",choices=TOOLS,action="append",help="Repackage only named host tools, independently of Qt profiles")
+    cli.add_argument("--linguist",type=Path,help="Reviewed archive from tools/linguist/build.py")
     cli.add_argument("--update",action="store_true",help="Rebuild only the specified packages and tools")
     args=cli.parse_args()
-    build_sdk(args.base, args.cache,args.sdk,args.profile or list(PROFILES),args.update)
+    build_sdk(args.base, args.cache,args.sdk,args.profile or ([] if args.tool else list(PROFILES)),
+              args.update,args.tool if args.tool or not args.profile else [],args.linguist)

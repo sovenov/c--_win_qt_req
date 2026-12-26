@@ -32,7 +32,9 @@ class Packages(unittest.TestCase):
         data=json.loads((sdk/'manifest.json').read_text(encoding='utf-8'))
         self.assertEqual((data['version'],data['edition'],data['toolset']),('5.15.19','OpenSource','v143'))
         self.assertEqual(data['revision'],package_sdk.REVISION)
-        self.assertEqual(set(data['files']),set(package_sdk.PROFILES)|{'qtbase','qttools','cmake','ninja','patch','notices','series','security'})
+        self.assertEqual(set(data['files']),set(package_sdk.PROFILES)|{'qtbase','qttools','cmake','ninja','linguist','patch','notices','series','security'})
+        for key,version in {'cmake':'3.31.10','ninja':'1.13.2','linguist':'5.15.19'}.items():
+            self.assertEqual(data['files'][key]['version'],version)
         for key,info in data['files'].items():
             path=(sdk/info['path']).resolve(strict=True)
             with self.subTest(archive=key):
@@ -51,6 +53,11 @@ class Packages(unittest.TestCase):
                                         '..' not in n.split('/') for n in names))
                     if key=='notices':
                         self.assertIn('licenses/Apache-Tika-NOTICE.txt',names)
+                        continue
+                    if key=='linguist':
+                        self.assertEqual({n for n in names if not n.startswith('licenses/')},{'lupdate.exe','lrelease.exe','README.txt'})
+                        self.assertIn('licenses/qtbase/LICENSE.LGPL3',names)
+                        self.assertEqual(z.read('README.txt'),(ROOT/'tools/linguist/README.txt').read_bytes())
                         continue
                     if key=='ninja':
                         self.assertEqual(set(names),{'ninja.exe','COPYING'})

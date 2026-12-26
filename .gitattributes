@@ -14,3 +14,4 @@
 *.h text eol=lf
 *.json text eol=lf
 *.cmd text eol=crlf
+/tools/linguist/README.txt text eol=lf

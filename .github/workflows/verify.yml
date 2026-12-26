@@ -20,3 +20,10 @@ jobs:
           ./sdk/Setup.ps1 -All -VerifyOnly
           ./sdk/Setup.ps1 -Component ninja -Destination .local/one
           if (Test-Path .local/one/tools/cmake) {throw 'Unexpected package'}
+          ./sdk/Setup.ps1 -Component linguist -Destination .local/lang
+          $bin='.local/lang/tools/linguist'
+          'class Window : public QObject { Q_OBJECT void f(){ tr("Welcome"); } };' | Set-Content -Encoding ASCII .local/lang/example.h
+          & "$bin/lupdate.exe" .local/lang/example.h -ts .local/lang/app.ts
+          if ($LASTEXITCODE -or !(Select-String -SimpleMatch '<name>Window</name>' .local/lang/app.ts)) {throw 'lupdate failed'}
+          & "$bin/lrelease.exe" .local/lang/app.ts -qm .local/lang/app.qm
+          if ($LASTEXITCODE -or !(Test-Path .local/lang/app.qm)) {throw 'lrelease failed'}

@@ -3,7 +3,12 @@
 param([string]$Python='python', [string]$SkillsRoot=$env:CPP_QT_WIN_SKILLS, [switch]$ForOwnBuildDevices)
 $ErrorActionPreference='Stop'
 if (!$ForOwnBuildDevices) {throw 'Review sdk/NOTICE.md and the Microsoft terms for your own build devices first'}
-if (!$SkillsRoot) {$SkillsRoot="$PSScriptRoot/../../c++_win_skills"}
+if (!$SkillsRoot) {
+    foreach ($name in 'c++_win_skills','c--_win_qt_skills') {
+        $SkillsRoot="$PSScriptRoot/../../$name"
+        if (Test-Path -LiteralPath "$SkillsRoot/skills") {break}
+    }
+}
 . "$SkillsRoot/skills/cpp-qt-windows-development/scripts/Toolchain.ps1"
 Set-QtToolchain x64 v143 -Installed
 $vc=$env:VCToolsInstallDir.TrimEnd('\')
