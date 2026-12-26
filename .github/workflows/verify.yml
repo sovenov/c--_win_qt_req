@@ -1,0 +1,22 @@
+name: Verify dependency files
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  files:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - shell: powershell
+        run: |
+          python -B -m unittest discover -s tests -v
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+          ./sdk/Setup.ps1 -All -VerifyOnly
+          ./sdk/Setup.ps1 -Component ninja -Destination .local/one
+          if (Test-Path .local/one/tools/cmake) {throw 'Unexpected package'}
